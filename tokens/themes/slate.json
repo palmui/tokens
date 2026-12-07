@@ -1,0 +1,150 @@
+{
+  "$description": "Palm Slate: cool steel surfaces with a mint accent.",
+  "color": {
+    "action": {
+      "primary": {
+        "background": { "$type": "color", "$value": "{color.accent.default}" },
+        "foreground": { "$type": "color", "$value": "{color.accent.on}" },
+        "hover": { "$type": "color", "$value": "{color.accent.hover}" }
+      },
+      "destructive": {
+        "foreground": { "$type": "color", "$value": "{color.feedback.danger}" },
+        "background": { "$type": "color", "$value": "{color.feedback.danger-soft}" }
+      }
+    },
+    "palette": {
+      "blue": { "$type": "color", "$value": "#b7d1fa" },
+      "white": { "$type": "color", "$value": "#ffffff" },
+      "green": { "$type": "color", "$value": "#c0dc96" },
+      "yellow": { "$type": "color", "$value": "#f1cf80" },
+      "red": { "$type": "color", "$value": "#ffbcb8" }
+    },
+    "bg": {
+      "field-page": { "$type": "color", "$value": "{color.bg.surface}" },
+      "field-card": { "$type": "color", "$value": "{color.bg.control}" },
+      "field-borderless": { "$type": "color", "$value": "{color.bg.field-page}" },
+      "field-borderless-hover": { "$type": "color", "$value": "{color.bg.surface-raised}" },
+      "field-borderless-focus": { "$type": "color", "$value": "{color.bg.control}" },
+      "field-borderless-raised": { "$type": "color", "$value": "{color.bg.control}" },
+      "field-borderless-raised-hover": { "$type": "color", "$value": "{color.bg.hover}" },
+      "field-borderless-raised-focus": { "$type": "color", "$value": "{color.bg.row-hover}" },
+      "field-disabled": { "$type": "color", "$value": "{color.bg.disabled}" },
+      "field-addon": { "$type": "color", "$value": "{color.bg.surface-raised}" },
+      "canvas": { "$type": "color", "$value": "#14191e" },
+      "preview": { "$type": "color", "$value": "#1b2229" },
+      "surface": { "$type": "color", "$value": "#232c35" },
+      "surface-raised": { "$type": "color", "$value": "#2d3842" },
+      "surface-inset": { "$type": "color", "$value": "#192127" },
+      "surface-hover": { "$type": "color", "$value": "#35414b" },
+      "row-hover": { "$type": "color", "$value": "#3e4c57" },
+      "control": { "$type": "color", "$value": "#36434e" },
+      "hover": { "$type": "color", "$value": "#465561" },
+      "selected": { "$type": "color", "$value": "#2e4a46" },
+      "disabled": { "$type": "color", "$value": "#2a333b" },
+      "backdrop": { "$type": "color", "$value": "{color.bg.canvas}" }
+    },
+    "text": {
+      "caret": { "$type": "color", "$value": "{color.palette.white}" },
+      "field-placeholder": { "$type": "color", "$value": "{color.text.weak}" },
+      "primary": { "$type": "color", "$value": "#f0f4f6" },
+      "secondary": { "$type": "color", "$value": "#dce6eb" },
+      "muted": { "$type": "color", "$value": "#c9d5dc" },
+      "weak": { "$type": "color", "$value": "#c0cdd6" }
+    },
+    "border": {
+      "transparent": { "$type": "color", "$value": "#00000000" },
+      "subtle": { "$type": "color", "$value": "#44515d" },
+      "default": { "$type": "color", "$value": "#5d6b77" },
+      "control": { "$type": "color", "$value": "#adbcc7" },
+      "field": { "$type": "color", "$value": "{color.border.control}" },
+      "field-hover": { "$type": "color", "$value": "{color.border.strong}" },
+      "field-focus": { "$type": "color", "$value": "{color.focus}" },
+      "field-page": { "$type": "color", "$value": "{color.border.field}" },
+      "field-page-hover": { "$type": "color", "$value": "{color.border.field-hover}" },
+      "field-page-focus": { "$type": "color", "$value": "{color.border.field-focus}" },
+      "strong": { "$type": "color", "$value": "#cbd7df" },
+      "field-filled": { "$type": "color", "$value": "{color.border.field}" },
+      "field-filled-hover": { "$type": "color", "$value": "{color.border.field-hover}" },
+      "field-filled-focus": { "$type": "color", "$value": "{color.border.field-focus}" }
+    },
+    "accent": {
+      "default": { "$type": "color", "$value": "#8bd6bd" },
+      "hover": { "$type": "color", "$value": "#a6e4ce" },
+      "on": { "$type": "color", "$value": "#102821" },
+      "soft": { "$type": "color", "$value": "#25493e" },
+      "text": { "$type": "color", "$value": "#a4e5d0" }
+    },
+    "focus": { "$type": "color", "$value": "#9fe2d4" },
+    "selection": {
+      "track": { "$type": "color", "$value": "{color.bg.control}" },
+      "mark": { "$type": "color", "$value": "{color.text.primary}" },
+      "active-fill": { "$type": "color", "$value": "{color.accent.default}" },
+      "active-mark": { "$type": "color", "$value": "{color.accent.on}" }
+    },
+    "feedback": {
+      "success": { "$type": "color", "$value": "{color.palette.green}" },
+      "warning": { "$type": "color", "$value": "{color.palette.yellow}" },
+      "danger": { "$type": "color", "$value": "{color.palette.red}" },
+      "info": { "$type": "color", "$value": "{color.palette.blue}" },
+      "success-soft": { "$type": "color", "$value": "#35452b" },
+      "warning-soft": { "$type": "color", "$value": "#473a24" },
+      "danger-soft": { "$type": "color", "$value": "#503333" },
+      "info-soft": { "$type": "color", "$value": "#263e58" }
+    },
+    "tone": {
+      "white": {
+        "fill": { "$type": "color", "$value": "{color.palette.white}" },
+        "hover": { "$type": "color", "$value": "#e4edf2" },
+        "on": { "$type": "color", "$value": "{color.bg.canvas}" },
+        "soft": { "$type": "color", "$value": "{color.palette.white}" },
+        "text": { "$type": "color", "$value": "{color.bg.canvas}" },
+        "body": { "$type": "color", "$value": "{color.bg.canvas}" }
+      },
+      "blue": {
+        "fill": { "$type": "color", "$value": "{color.palette.blue}" },
+        "hover": { "$type": "color", "$value": "#cbdfff" },
+        "on": { "$type": "color", "$value": "{color.bg.canvas}" },
+        "soft": { "$type": "color", "$value": "{color.feedback.info-soft}" },
+        "text": { "$type": "color", "$value": "{color.feedback.info}" },
+        "body": { "$type": "color", "$value": "{color.text.secondary}" }
+      },
+      "accent": {
+        "fill": { "$type": "color", "$value": "{color.accent.default}" },
+        "hover": { "$type": "color", "$value": "{color.accent.hover}" },
+        "on": { "$type": "color", "$value": "{color.accent.on}" },
+        "soft": { "$type": "color", "$value": "{color.accent.soft}" },
+        "text": { "$type": "color", "$value": "{color.accent.text}" },
+        "body": { "$type": "color", "$value": "{color.text.secondary}" }
+      },
+      "green": {
+        "fill": { "$type": "color", "$value": "{color.palette.green}" },
+        "hover": { "$type": "color", "$value": "#d3e7b2" },
+        "on": { "$type": "color", "$value": "{color.bg.canvas}" },
+        "soft": { "$type": "color", "$value": "{color.feedback.success-soft}" },
+        "text": { "$type": "color", "$value": "{color.feedback.success}" },
+        "body": { "$type": "color", "$value": "{color.text.secondary}" }
+      },
+      "yellow": {
+        "fill": { "$type": "color", "$value": "{color.palette.yellow}" },
+        "hover": { "$type": "color", "$value": "#fae1a0" },
+        "on": { "$type": "color", "$value": "{color.bg.canvas}" },
+        "soft": { "$type": "color", "$value": "{color.feedback.warning-soft}" },
+        "text": { "$type": "color", "$value": "{color.feedback.warning}" },
+        "body": { "$type": "color", "$value": "{color.text.secondary}" }
+      },
+      "red": {
+        "fill": { "$type": "color", "$value": "{color.palette.red}" },
+        "hover": { "$type": "color", "$value": "#ffcec7" },
+        "on": { "$type": "color", "$value": "{color.bg.canvas}" },
+        "soft": { "$type": "color", "$value": "{color.feedback.danger-soft}" },
+        "text": { "$type": "color", "$value": "{color.feedback.danger}" },
+        "body": { "$type": "color", "$value": "{color.text.secondary}" }
+      }
+    }
+  },
+  "$extensions": {
+    "palm": {
+      "colorScheme": "dark"
+    }
+  }
+}

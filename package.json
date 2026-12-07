@@ -1,0 +1,43 @@
+{
+  "name": "@palmui/tokens",
+  "version": "0.1.0",
+  "description": "Framework-independent Palm UI design tokens and themes",
+  "type": "module",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/palmui/tokens.git"
+  },
+  "files": [
+    "dist",
+    "tokens",
+    "README.md"
+  ],
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./palm.css": "./dist/palm.css",
+    "./resolved.json": "./dist/resolved.json",
+    "./foundation.json": "./tokens/foundation.json",
+    "./components.json": "./tokens/components.json",
+    "./themes/*.json": "./tokens/themes/*.json",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "node scripts/build-tokens.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build",
+    "prepare": "npm run build"
+  }
+}

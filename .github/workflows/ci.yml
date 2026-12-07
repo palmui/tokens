@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - name: Verify packaged exports in an isolated consumer
+        run: |
+          tarball="$(npm pack --silent)"
+          mkdir -p "$RUNNER_TEMP/consumer"
+          mv "$tarball" "$RUNNER_TEMP/consumer/"
+          cd "$RUNNER_TEMP/consumer"
+          npm init -y >/dev/null
+          npm install --offline --ignore-scripts "./$tarball"
+          node --input-type=module -e "import { getToken } from '@palmui/tokens'; import { accessSync } from 'node:fs'; import assert from 'node:assert/strict'; assert.equal(getToken('midnight','color.bg.canvas'),'#0d0d0f'); accessSync(new URL(import.meta.resolve('@palmui/tokens/palm.css'))); accessSync(new URL(import.meta.resolve('@palmui/tokens/themes/midnight.json')));"
