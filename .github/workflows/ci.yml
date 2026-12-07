@@ -9,6 +9,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: [22, 24]
     steps:
@@ -19,9 +20,10 @@ jobs:
       - run: npm test
       - name: Verify packaged exports in an isolated consumer
         run: |
-          tarball="$(npm pack --silent)"
+          npm pack --pack-destination "$RUNNER_TEMP"
+          tarball="palmui-tokens-0.1.0.tgz"
           mkdir -p "$RUNNER_TEMP/consumer"
-          mv "$tarball" "$RUNNER_TEMP/consumer/"
+          mv "$RUNNER_TEMP/$tarball" "$RUNNER_TEMP/consumer/"
           cd "$RUNNER_TEMP/consumer"
           npm init -y >/dev/null
           npm install --offline --ignore-scripts "./$tarball"
