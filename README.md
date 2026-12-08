@@ -1,34 +1,48 @@
 # Palm UI Tokens
 
-Framework-independent, zero-runtime-dependency design tokens. All eight themes and the existing CSS contract are preserved from the original Palm UI workspace.
+Framework-independent design tokens for eight themes, with CSS custom properties, typed JavaScript values and JSON exports. No runtime dependencies.
 
-## Usage
+## Use
+
+This README describes the 0.1.0 source package. Registry availability is not assumed. With Node.js 20.19+, run `npm pack` in a trusted, pinned checkout and install the generated archive:
 
 ```sh
-npm install @palmui/tokens
+npm install /path/to/palmui-tokens-0.1.0.tgz
 ```
+
+In a CSS-aware application:
 
 ```ts
 import '@palmui/tokens/palm.css';
-import { cssVariable, getToken, themeNames } from '@palmui/tokens';
+import { cssVariable, getToken } from '@palmui/tokens';
 
 cssVariable('color.bg.canvas'); // --palm-color-bg-canvas
 getToken('midnight', 'color.bg.canvas'); // #0d0d0f
 ```
 
-The example targets the npm package once published. Until then, install a pinned Git revision or use `npm pack` from a checkout.
+```html
+<section data-palm-theme="paper" data-palm-density="compact" data-palm-radius="smooth">
+  <!-- Your content -->
+</section>
+```
 
-Theme values in JavaScript are immutable, resolved source values (not computed DOM values). CSS uses aliases and supports nested theme scopes and consumer overrides. Themes: midnight, graphite, ember, slate, carbon, smoke, porcelain, paper. Set `data-palm-theme` on a theme root; use `data-palm-density="compact"` and `data-palm-radius="soft|sharp|smooth|rounded"` for orthogonal adjustments. Midnight is the default.
+Themes: midnight (default), graphite, ember, slate, carbon, smoke, porcelain, paper. Density and radius are independent; compact density uses `data-palm-density="compact"`. Radius values: soft, sharp, smooth, rounded. Nested theme scopes and CSS overrides are supported.
 
-## Development
+## Public API
 
-- `tokens/foundation.json`: shared primitive tokens.
-- `tokens/themes/`: semantic palettes.
-- `tokens/components.json`: component aliases.
-- `npm run build`: compile CSS, typed ESM metadata, and resolved JSON into `dist/`.
-- `npm test`: validate token graphs, themes, contrast, runtime exports and generated artifacts.
-- `npm pack`: build an installable tarball. No external build dependencies.
+| Export | Meaning |
+| --- | --- |
+| `themeNames` | Readonly tuple of supported theme names. |
+| `tokenNames` | Readonly array of token paths. |
+| `cssVariables` | Readonly map of token paths to CSS variable names. |
+| `tokenValues` | Readonly map of themes to resolved token values. |
+| `cssVariable(name)` | Returns the CSS variable name for a typed token path; unknown paths throw RangeError. |
+| `getToken(theme, name)` | Returns the typed resolved source value; unknown themes or paths throw RangeError. |
 
-Changes to token names or values must be deliberate. Tests of component markup and visual demonstrations belong to the styles, components and gallery repositories; the original workspace remains unchanged.
+Type exports: `ThemeName`, `TokenName` and `TokenValues`. Both functions preserve the selected token's return type. JavaScript values are immutable source values, not computed DOM values.
 
-Package release and open-source license selection are pending.
+Other package entry points: `palm.css`, `resolved.json`, `foundation.json`, `components.json`, and `themes/<name>.json` (under `@palmui/tokens/`).
+
+Use with [Palm UI Styles](https://github.com/palmui/styles) or independently. [Explore themes](https://palmui.github.io/).
+
+License: UNLICENSED; no open-source license is assigned.
