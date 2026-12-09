@@ -10,20 +10,24 @@ test('CSS name collisions are rejected', () => {
 });
 
 test('each of the eight themes implements the same complete token contract', () => {
-  assert.equal(themeNames.length, 8);
+  assert.deepEqual(themeNames, ['midnight', 'graphite', 'ember', 'slate', 'carbon', 'smoke', 'porcelain', 'paper']);
   assert.equal(new Set(tokenNames).size, tokenNames.length);
   assert.equal(new Set(Object.values(cssVariables)).size, tokenNames.length);
   for (const theme of themeNames) {
     assert.deepEqual(Object.keys(tokenValues[theme]).sort(), [...tokenNames]);
     for (const name of tokenNames) {
       assert.equal(cssVariable(name), '--palm-' + name.replaceAll('.', '-'));
-      assert.notEqual(getToken(theme, name), undefined);
+      assert.notEqual(tokenValues[theme][name], undefined);
+      assert.deepEqual(getToken(theme, name), tokenValues[theme][name], theme + ': ' + name);
     }
   }
 });
 
 test('metadata resolves aliases without mutating source and exposes immutable values', () => {
   assert.equal(getToken('midnight', 'color.bg.canvas'), '#0d0d0f');
+  assert.equal(cssVariable('color.bg.canvas'), '--palm-color-bg-canvas');
+  assert.equal(getToken('ember', 'color.bg.canvas'), '#000000');
+  assert.equal(getToken('ember', 'color.accent.default'), '#d63f00');
   assert.equal(getToken('midnight', 'button.primary.background'), getToken('midnight', 'color.accent.default'));
   assert.ok(Object.isFrozen(tokenValues));
   assert.ok(Object.isFrozen(tokenValues.midnight));
