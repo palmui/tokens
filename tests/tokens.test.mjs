@@ -14,6 +14,9 @@ const { midnight, graphite } = themes;
 const themeCount = themeNames.length;
 const components = load('tokens/components.json');
 const lightness = hex => {
+  // Contrast of translucent colors depends on the backdrop; this oracle
+  // accepts only opaque RGB rather than silently discarding the alpha byte.
+  assert.match(hex, /^#[0-9a-f]{6}(?:ff)?$/i, 'Expected opaque RGB for contrast: ' + hex);
   const rgb = [1,3,5].map(offset => parseInt(hex.slice(offset, offset+2), 16)/255);
   const linear = rgb.map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   return 0.2126*linear[0]+0.7152*linear[1]+0.0722*linear[2];
@@ -24,6 +27,17 @@ const resolvedColor = (theme, path) => {
   const color = value(theme, path);
   return color.startsWith('{') ? resolvedColor(theme, color.slice(1, -1)) : color;
 };
+
+test('contrast oracle detects low contrast and rejects ambiguous or invalid colors', () => {
+  assert.equal(contrast('#000000', '#ffffff'), 21);
+  assert.equal(contrast('#123456', '#123456'), 1);
+  assert.ok(contrast('#767676', '#ffffff') >= 4.5);
+  assert.ok(contrast('#777777', '#ffffff') < 4.5);
+  assert.equal(contrast('#000000ff', '#ffffff'), 21);
+  for (const invalid of ['#00000000', '#00000080', '#xyzxyz', '#12345', 'transparent']) {
+    assert.throws(() => contrast(invalid, '#ffffff'), /Expected opaque RGB/);
+  }
+});
 
 test('Graphite separates the canvas, preview, surfaces, and control states', () => {
   const background = name => lightness(resolvedColor(graphite, 'color.bg.' + name));
