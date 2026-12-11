@@ -1,6 +1,7 @@
 """Exercise the published CSS contract in a real browser, without compiler helpers."""
 import argparse
 import json
+import subprocess
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -142,13 +143,38 @@ def reduced_motion(page, css):
         check(page, theme, theme)
 
 
+def literal_font_names(page, css):
+    # Compare computed values to an independently written CSS reference, using
+    # hexadecimal escapes for the reference rather than the generator's format.
+    names = ['A"B', 'C\\D', '"Quoted"', 'Ångström 字体', 'A\nB', 'C\rD', 'E\fF', 'G\tH', 'I\x7fJ', 'K\0L', 'serif']
+    reference = r'"A\22 B", "C\5c D", "\22 Quoted\22 ", "Ångström 字体", "A\a B", "C\d D", "E\c F", "G\9 H", "I\7f J", "K�L", serif'
+    generated = subprocess.run(['node', '--input-type=module', '-e', """
+      import { render, readSources } from './scripts/build-tokens.mjs';
+      const source = readSources();
+      source.foundation.font.family.sans.$value = JSON.parse(process.argv[1]);
+      process.stdout.write(render(source));
+    """, json.dumps(names)], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    page.set_content('<div id="actual"></div><div id="expected"></div>')
+    page.add_style_tag(content=generated + '\n#actual { font-family: var(--palm-font-family-sans); }')
+    result = page.evaluate("""reference => {
+      const expected = document.getElementById('expected');
+      expected.style.fontFamily = reference;
+      return { supported: CSS.supports('font-family', reference),
+        expected: getComputedStyle(expected).fontFamily,
+        actual: getComputedStyle(document.getElementById('actual')).fontFamily };
+    }""", reference)
+    assert result['supported'], 'Independent CSS reference must parse'
+    assert result['expected'] != 'serif', result
+    assert result['actual'] == result['expected'], result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=["chromium", "firefox", "webkit"], required=True)
     parser.add_argument("--executable-path", help="Optional local browser executable")
     args = parser.parse_args()
     css = (ROOT / "dist/palm.css").read_text(encoding="utf-8")
-    cases = (default_and_root_themes, nested_themes, orthogonal_axes, nested_radius_and_removal, local_theme_override, reduced_motion)
+    cases = (default_and_root_themes, nested_themes, orthogonal_axes, nested_radius_and_removal, local_theme_override, reduced_motion, literal_font_names)
     results = []
     with sync_playwright() as pw:
         options = {"executable_path": args.executable_path} if args.executable_path else {}

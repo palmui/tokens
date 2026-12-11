@@ -42,3 +42,23 @@ test('font-family list entries are literal names rather than alias references', 
     assert.deepEqual(theme['font.family.sans'], ['{font.family.mono}']);
   }
 });
+
+test('CSS font family preserves literal quotation marks and backslashes', () => {
+  const source = readSources();
+  const names = ['A"B', 'C\\D', '"Quoted"', 'Ångström 字体', 'serif'];
+  source.foundation.font.family.sans.$value = names;
+  assert.equal(declaration(render(source), 'font-family-sans'), String.raw`"A\"B", "C\\D", "\"Quoted\"", "Ångström 字体", serif`);
+  for (const theme of Object.values(JSON.parse(renderMetadata(source).json))) {
+    assert.deepEqual(theme['font.family.sans'], names);
+  }
+});
+
+test('CSS font family represents control characters with CSS code point escapes', () => {
+  const source = readSources();
+  const names = ['A\nB', 'C\rD', 'E\fF', 'G\tH', 'I\u007fJ', 'K\0L', 'serif'];
+  source.foundation.font.family.sans.$value = names;
+  assert.equal(declaration(render(source), 'font-family-sans'), String.raw`"A\a B", "C\d D", "E\c F", "G\9 H", "I\7f J", "K�L", serif`);
+  for (const theme of Object.values(JSON.parse(renderMetadata(source).json))) {
+    assert.deepEqual(theme['font.family.sans'], names);
+  }
+});

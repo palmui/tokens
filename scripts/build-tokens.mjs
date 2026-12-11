@@ -30,12 +30,21 @@ export const variableName = path => `--palm-${path.replaceAll('.', '-')}`;
 const refs = /^\{([a-zA-Z0-9.-]+)\}$/;
 const genericFont = new Set(['system-ui', 'sans-serif', 'serif', 'monospace', 'ui-monospace', '-apple-system', 'BlinkMacSystemFont']);
 
+
+// CSSOM string serialization: keep the name literal instead of interpreting
+// source strings as CSS. NULL has no literal representation in CSS strings.
+const cssString = value => '"' + value.replace(/[\u0000-\u001f\u007f"\\]/g, char => {
+  if (char === '\0') return '\ufffd';
+  if (char === '"' || char === '\\') return '\\' + char;
+  return '\\' + char.charCodeAt(0).toString(16) + ' ';
+}) + '"';
+
 const toCSS = (node, path) => {
   const { $type: type, $value: value } = node;
   if (typeof value === 'string' && refs.test(value)) return `var(${variableName(value.match(refs)[1])})`;
   if (type === 'fontFamily') {
     if (!Array.isArray(value) || !value.length || value.some(v => typeof v !== 'string')) throw new Error(`Invalid font list: ${path}`);
-    return value.map(v => genericFont.has(v) ? v : `"${v.replaceAll('"', '')}"`).join(', ');
+    return value.map(v => genericFont.has(v) ? v : cssString(v)).join(', ');
   }
   if (type === 'color' && typeof value === 'string' && colorPattern.test(value)) return value.toLowerCase();
   if (type === 'dimension' && typeof value === 'string' && dimensionPattern.test(value)) return value;
