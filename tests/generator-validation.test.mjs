@@ -5,7 +5,9 @@ import { flatten, validate, render, renderMetadata, readSources, themeNames } fr
 const token = ($type, $value) => ({ $type, $value });
 
 test('flatten rejects token keys outside the supported path format', () => {
-  assert.throws(() => flatten({ 'bad key': token('number', 1) }), /Invalid token key/);
+  for (const key of ['bad key', '']) {
+    assert.throws(() => flatten({ [key]: token('number', 1) }), /Invalid token key/, JSON.stringify(key));
+  }
 });
 
 test('flatten rejects duplicate paths expressed as flat and nested names', () => {
@@ -26,12 +28,12 @@ test('validate rejects empty or malformed font family lists', () => {
 });
 
 const literalCases = [
-  ['color', ['#xyzxyz'], ['#11223300', '#ABCDEF']],
-  ['dimension', ['12'], ['-.5rem']],
-  ['duration', ['-1ms'], ['0ms', '0.5s']],
+  ['color', ['#xyzxyz', 'x#112233', '#112233x', '#12345', '#1234567'], ['#11223300', '#ABCDEF']],
+  ['dimension', ['12', 'x12px', '12pxx', '--1px', 'px', '1.px', '1.2.3rem', '.px'], ['-.5rem', '0px', '1.25em']],
+  ['duration', ['-1ms', '1msx', 'ms', '1.ms', '1.2.3s'], ['0ms', '0.5s']],
   ['fontWeight', [99, 901, 400.5], [100, 900]],
   ['number', [NaN, Infinity, '1'], [-0.5]],
-  ['string', [1], ['ease-in-out']],
+  ['string', [1, '!ease', 'ease!', ''], ['ease-in-out', 'Ease-In-Out']],
 ];
 for (const [type, invalid, valid] of literalCases) {
   test(`validate enforces the supported ${type} literal format`, () => {
@@ -80,4 +82,16 @@ test('renderMetadata rejects an invalid literal before generating public values'
   const source = readSources();
   source.foundation.font.weight.regular.$value = 99;
   assert.throws(() => renderMetadata(source), /Invalid fontWeight token: font\.weight\.regular/);
+});
+
+test('alias references must occupy the entire value and name a target', () => {
+  const target = token('string', 'ease-in-out');
+  for (const value of ['prefix{target}', '{target}suffix', '{}']) {
+    assert.throws(() => validate(new Map([['target', target], ['alias', token('string', value)]])), undefined, value);
+  }
+  assert.doesNotThrow(() => validate(new Map([['target', target], ['alias', token('string', '{target}')]])));
+});
+
+test('validate rejects token types outside the supported literal types', () => {
+  assert.throws(() => validate(new Map([['example', token('unsupported', '1')]])), /Invalid unsupported token/);
 });
