@@ -11,8 +11,8 @@ function declaration(css, name) {
 
 test('CSS font family preserves a quoted named font and a generic fallback', () => {
   const source = readSources();
-  source.foundation.font.family.sans.$value = ['123 Font', 'sans-serif'];
-  assert.equal(declaration(render(source), 'font-family-sans'), '"123 Font", sans-serif');
+  source.foundation.font.family.sans.$value = ['123 Font', 'sans-serif', 'serif'];
+  assert.equal(declaration(render(source), 'font-family-sans'), '"123 Font", sans-serif, serif');
 });
 
 test('CSS emits numeric font weights without units', () => {
