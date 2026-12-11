@@ -89,6 +89,7 @@ jobs:
           export PALM_TSC="$work/node_modules/.bin/tsc"
           printf 'PALM_BASE_DTS_SHA=%s\nPALM_TSC=%s\n' "$PALM_BASE_DTS_SHA" "$PALM_TSC" >> "$GITHUB_ENV"
           node tests/mutation/run-generator.mjs
+          node --test tests/mutation/runner-isolation.test.mjs
       - name: Mutate generator source
         run: |
           cd "$RUNNER_TEMP/tokens-mutation"
