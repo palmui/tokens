@@ -38,7 +38,9 @@ jobs:
           cd "$RUNNER_TEMP/consumer"
           npm init -y >/dev/null
           npm install --offline --ignore-scripts "./$tarball"
-          node --input-type=module -e "import { getToken } from '@palmui/tokens'; import { accessSync } from 'node:fs'; import assert from 'node:assert/strict'; assert.equal(getToken('midnight','color.bg.canvas'),'#0d0d0f'); accessSync(new URL(import.meta.resolve('@palmui/tokens/palm.css'))); accessSync(new URL(import.meta.resolve('@palmui/tokens/themes/midnight.json')));"
+          npm install --prefix "$RUNNER_TEMP/tokens-typescript" --no-save --ignore-scripts --no-package-lock typescript@5.8.3
+          cp "$GITHUB_WORKSPACE/tests/package-contracts.mjs" .
+          node package-contracts.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/tokens-typescript/node_modules/.bin/tsc"
   browser-contracts:
     if: github.ref == 'refs/heads/test-audit'
     runs-on: ubuntu-24.04
