@@ -4,14 +4,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import { flatten, validate, render, themeNames } from '../scripts/build-tokens.mjs';
+import { flatten, validate, render } from '../scripts/build-tokens.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const load = p => JSON.parse(readFileSync(join(root, p), 'utf8'));
 const foundation = load('tokens/foundation.json');
+// The supported theme list comes from the public README, not the generator.
+const themeNames = ['midnight', 'graphite', 'ember', 'slate', 'carbon', 'smoke', 'porcelain', 'paper'];
 const themes = Object.fromEntries(themeNames.map(name => [name, load(`tokens/themes/${name}.json`)]));
 const { midnight, graphite } = themes;
-const themeCount = themeNames.length;
 const components = load('tokens/components.json');
 const lightness = hex => {
   // Contrast of translucent colors depends on the backdrop; this oracle
@@ -22,17 +23,86 @@ const lightness = hex => {
   return 0.2126*linear[0]+0.7152*linear[1]+0.0722*linear[2];
 };
 const contrast = (a,b) => { const x=lightness(a), y=lightness(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
-const value = (theme,path) => flatten(theme).get(path).$value;
-const resolvedColor = (theme, path) => {
-  const color = value(theme, path);
-  return color.startsWith('{') ? resolvedColor(theme, color.slice(1, -1)) : color;
+// Read the canonical source independently of the compiler's flatten/resolver.
+function sourceGraph(...groups) {
+  const result = new Map();
+  const pending = groups.map(group => ['', group]);
+  while (pending.length) {
+    const [prefix, group] = pending.pop();
+    for (const [key, node] of Object.entries(group)) {
+      if (key.startsWith('$')) continue;
+      const path = prefix ? prefix + '.' + key : key;
+      if (!Object.hasOwn(node, '$value')) {
+        pending.push([path, node]);
+        continue;
+      }
+      assert.ok(!result.has(path), 'Duplicate source path: ' + path);
+      result.set(path, node);
+    }
+  }
+  return result;
+}
+function resolveSource(graph, path) {
+  const seen = new Set();
+  for (;;) {
+    assert.ok(!seen.has(path), 'Circular source reference: ' + path);
+    seen.add(path);
+    const node = graph.get(path);
+    assert.ok(node, 'Missing source token: ' + path);
+    const raw = node.$value;
+    if (typeof raw !== 'string' || !raw.startsWith('{') || !raw.endsWith('}')) return raw;
+    const target = raw.slice(1, -1);
+    assert.equal(graph.get(target)?.$type, node.$type, 'Alias type: ' + path);
+    path = target;
+  }
+}
+const sourceByTheme = new Map(Object.values(themes).map(theme => [theme, sourceGraph(theme)]));
+const value = (theme, path) => {
+  const node = sourceByTheme.get(theme).get(path);
+  assert.ok(node, 'Missing source token: ' + path);
+  return node.$value;
 };
+const resolvedColor = (theme, path) => resolveSource(sourceByTheme.get(theme), path);
+
+// The generated theme and radius rules are flat declarations. Inspect the
+// selected rule, not global text occurrence counts shared by unrelated themes.
+function scopeDeclarations(css, attribute, name) {
+  const selector = `[data-palm-${attribute}="${name}"]`;
+  const scopes = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(match =>
+    match[1].split(',').some(part => part.trim() === selector));
+  assert.equal(scopes.length, 1, 'Expected one scope: ' + selector);
+  const result = new Map();
+  for (const declaration of scopes[0][2].split(';')) {
+    const text = declaration.trim();
+    if (!text) continue;
+    const colon = text.indexOf(':');
+    assert.ok(colon > 0, 'Invalid declaration in ' + selector);
+    const key = text.slice(0, colon).trim();
+    assert.ok(!result.has(key), `Duplicate declaration ${selector}: ${key}`);
+    result.set(key, text.slice(colon + 1).trim());
+  }
+  return result;
+}
+const cssName = path => '--palm-' + path.split('.').join('-');
+function expectedDeclaration(node) {
+  const raw = node.$value;
+  // These theme and component sources use aliases or scalar CSS values.
+  // A font-family list belongs to the separate foundation serialization tests.
+  assert.equal(typeof raw, 'string', 'Expected a scalar CSS source value');
+  if (raw.startsWith('{') && raw.endsWith('}')) return `var(${cssName(raw.slice(1, -1))})`;
+  return node.$type === 'color' ? raw.toLowerCase() : raw;
+}
 
 test('contrast oracle detects low contrast and rejects ambiguous or invalid colors', () => {
   assert.equal(contrast('#000000', '#ffffff'), 21);
   assert.equal(contrast('#123456', '#123456'), 1);
   assert.ok(contrast('#767676', '#ffffff') >= 4.5);
   assert.ok(contrast('#777777', '#ffffff') < 4.5);
+  assert.ok(contrast('#949494', '#ffffff') >= 3);
+  assert.ok(contrast('#959595', '#ffffff') < 3);
+  assert.ok(Math.abs(contrast('#ff0000', '#000000') - 5.252) < 1e-12);
+  assert.ok(Math.abs(contrast('#0000ff', '#000000') - 2.444) < 1e-12);
+  assert.equal(contrast('#FFFFFF', '#123456'), contrast('#123456', '#FFFFFF'));
   assert.equal(contrast('#000000ff', '#ffffff'), 21);
   for (const invalid of ['#00000000', '#00000080', '#xyzxyz', '#12345', 'transparent']) {
     assert.throws(() => contrast(invalid, '#ffffff'), /Expected opaque RGB/);
@@ -51,73 +121,86 @@ test('Graphite separates the canvas, preview, surfaces, and control states', () 
 });
 
 test('Ember emits an isolated palette with a black canvas and orange accent', () => {
-  const scope = render().match(/\[data-palm-theme="ember"\] \{([^}]+)\}/)?.[1];
-  assert.ok(scope, 'Missing Ember theme scope');
-  assert.match(scope, /--palm-color-bg-canvas: #000000;/);
-  assert.match(scope, /--palm-dialog-background: var\(--palm-color-bg-surface-raised\);/);
-  assert.match(scope, /--palm-color-accent-default: #d63f00;/);
-  assert.match(scope, /--palm-color-focus: #fc4c01;/);
+  const scope = scopeDeclarations(render(), 'theme', 'ember');
+  assert.equal(scope.get('--palm-color-bg-canvas'), '#000000');
+  assert.equal(scope.get('--palm-dialog-background'), 'var(--palm-color-bg-surface-raised)');
+  assert.equal(scope.get('--palm-color-accent-default'), '#d63f00');
+  assert.equal(scope.get('--palm-color-focus'), '#fc4c01');
 });
 
 test('Alternate palettes emit the appropriate browser color schemes', () => {
   const css = render();
-  assert.ok(/\[data-palm-theme="slate"\] \{\s+color-scheme: dark;/.test(css), 'Missing Slate dark scheme');
-  assert.ok(/\[data-palm-theme="carbon"\] \{\s+color-scheme: dark;/.test(css), 'Missing Carbon dark scheme');
-  assert.ok(/\[data-palm-theme="smoke"\] \{\s+color-scheme: dark;/.test(css), 'Missing Smoke dark scheme');
-  assert.ok(/\[data-palm-theme="porcelain"\] \{\s+color-scheme: light;/.test(css), 'Missing Porcelain light scheme');
-  assert.ok(/\[data-palm-theme="paper"\] \{\s+color-scheme: light;/.test(css), 'Missing Paper light scheme');
+  const schemes = { midnight: 'dark', graphite: 'dark', ember: 'dark', slate: 'dark', carbon: 'dark', smoke: 'dark', porcelain: 'light', paper: 'light' };
+  for (const [theme, scheme] of Object.entries(schemes)) {
+    assert.equal(scopeDeclarations(css, 'theme', theme).get('color-scheme'), scheme, theme);
+  }
   assert.ok(lightness(value(themes.porcelain, 'color.bg.backdrop')) < lightness(value(themes.porcelain, 'color.bg.canvas')));
 });
 
 test('Radius scopes rebind component aliases independently of theme scopes', () => {
   const css = render();
   for (const radius of ['soft', 'sharp', 'smooth', 'rounded']) {
-    const scope = css.match(new RegExp(`\\[data-palm-radius="${radius}"\\] \\{([^}]+)\\}`))?.[1];
-    assert.ok(scope, `Missing ${radius} radius scope`);
-    assert.match(scope, /--palm-tabs-radius: var\(--palm-radius-control\)/);
-    assert.match(scope, /--palm-tabs-pill-radius: var\(--palm-radius-control\)/);
-    assert.match(scope, /--palm-select-popup-radius: var\(--palm-radius-popup\)/);
-    assert.match(scope, /--palm-nav-menu-popup-radius: var\(--palm-radius-popup\)/);
+    const scope = scopeDeclarations(css, 'radius', radius);
+    assert.equal(scope.get('--palm-tabs-radius'), 'var(--palm-radius-control)', radius);
+    assert.equal(scope.get('--palm-tabs-pill-radius'), 'var(--palm-radius-control)', radius);
+    assert.equal(scope.get('--palm-select-popup-radius'), 'var(--palm-radius-popup)', radius);
+    assert.equal(scope.get('--palm-nav-menu-popup-radius'), 'var(--palm-radius-popup)', radius);
   }
   assert.equal(foundation.radius.smooth.$value, '12px');
   assert.equal(foundation.radius.rounded.$value, '{radius.full}');
-  assert.match(css.match(/\[data-palm-radius="rounded"\] \{([^}]+)\}/)[1], /--palm-radius-popup: var\(--palm-radius-smooth\)/);
+  assert.equal(scopeDeclarations(css, 'radius', 'rounded').get('--palm-radius-popup'), 'var(--palm-radius-smooth)');
 });
 
-test('DTCG syntax and alias dependency graph are valid in every theme',()=>{
-  for(const theme of Object.values(themes)){
-    const graph = new Map([...flatten(foundation),...flatten(theme),...flatten(components)]);
-    validate(graph);
+test('DTCG syntax and alias dependency graph are valid in every theme', () => {
+  for (const [name, theme] of Object.entries(themes)) {
+    const graph = sourceGraph(foundation, theme, components);
+    for (const path of graph.keys()) resolveSource(graph, path);
+    const actual = new Map([...flatten(foundation), ...flatten(theme), ...flatten(components)]);
+    assert.deepEqual(actual, graph, name + ': compiler token inventory');
+    validate(actual);
   }
 });
+
 test('Missing aliases, cycles, and type-mismatched references are rejected',()=>{
   assert.throws(()=>validate(new Map([['a',{$type:'color',$value:'{absent}'}]])),/Missing reference/);
   assert.throws(()=>validate(new Map([['a',{$type:'color',$value:'{b}'}],['b',{$type:'color',$value:'{a}'}]])),/Circular reference/);
   assert.throws(()=>validate(new Map([['a',{$type:'dimension',$value:'{b}'}],['b',{$type:'color',$value:'#ffffff'}]])),/Type mismatch/);
 });
-test('Component aliases resolve in the correct theme scope',()=>{
-  const css=render();
-  assert.match(css,/:root,\s*\[data-palm-theme="midnight"\]/);
-  assert.match(css,/\[data-palm-theme="graphite"\]/);
-  assert.match(css,/--palm-button-primary-background: var\(--palm-color-action-primary-background\)/);
-  assert.match(css,/--palm-field-border: var\(--palm-color-border-field-filled\)/);
-  assert.equal(css.split('--palm-select-background: var(--palm-color-bg-surface);').length-1,themeCount);
-  assert.equal(css.split('--palm-select-option-selected-text: var(--palm-color-accent-text);').length-1,themeCount);
-  assert.match(css,/--palm-color-accent-default: #bb90f5/);
-  assert.match(css,/--palm-color-accent-default: #2b549b/);
+test('Component aliases resolve in the correct theme scope', () => {
+  const css = render();
+  assert.match(css, /:root,\s*\[data-palm-theme="midnight"\]/);
+  for (const theme of themeNames) {
+    const scope = scopeDeclarations(css, 'theme', theme);
+    assert.equal(scope.get('--palm-button-primary-background'), 'var(--palm-color-action-primary-background)', theme);
+    assert.equal(scope.get('--palm-field-border'), 'var(--palm-color-border-field-filled)', theme);
+    assert.equal(scope.get('--palm-select-background'), 'var(--palm-color-bg-surface)', theme);
+    assert.equal(scope.get('--palm-select-option-selected-text'), 'var(--palm-color-accent-text)', theme);
+  }
+  assert.equal(scopeDeclarations(css, 'theme', 'midnight').get('--palm-color-accent-default'), '#bb90f5');
+  assert.equal(scopeDeclarations(css, 'theme', 'graphite').get('--palm-color-accent-default'), '#2b549b');
 });
 
-test('Every component namespace is emitted for every theme',()=>{
-  const css=render();
-  for (const theme of Object.keys(themes)) {
-    const scope=css.match(new RegExp(`\\[data-palm-theme="${theme}"\\] \\{([^}]+)\\}`))?.[1];
-    assert.ok(scope, `Missing ${theme} theme scope`);
-    for(const path of flatten(components).keys()){
-      const declaration=`--palm-${path.replaceAll('.', '-')}:`;
-      assert.equal(scope.split(declaration).length-1,1,`Missing ${theme} component token: ${path}`);
+test('Every component namespace is emitted for every theme', () => {
+  const css = render();
+  const expected = sourceGraph(components);
+  for (const theme of themeNames) {
+    const scope = scopeDeclarations(css, 'theme', theme);
+    for (const [path, node] of expected) {
+      assert.equal(scope.get(cssName(path)), expectedDeclaration(node), `${theme}: component token ${path}`);
     }
   }
 });
+
+test('Every theme emits its own semantic color values', () => {
+  const css = render();
+  for (const [theme, source] of Object.entries(themes)) {
+    const scope = scopeDeclarations(css, 'theme', theme);
+    for (const [path, node] of sourceGraph(source)) {
+      assert.equal(scope.get(cssName(path)), expectedDeclaration(node), `${theme}: theme token ${path}`);
+    }
+  }
+});
+
 test('Exact Midnight inset and order-hover colors are theme tokens',()=>{
   assert.equal(value(midnight,'color.bg.surface-inset'),'#262629');
   assert.equal(value(midnight,'color.bg.surface-hover'),'#242427');
@@ -125,11 +208,15 @@ test('Exact Midnight inset and order-hover colors are theme tokens',()=>{
     for(const key of ['color.bg.surface-inset','color.bg.surface-hover']) assert.match(value(theme,key),/^#[0-9a-f]{6}$/);
     assert.ok(contrast(value(theme,'color.text.secondary'),value(theme,'color.bg.surface-inset'))>=4.5);
   }
-  const css=render();
-  assert.ok(css.includes('--palm-color-bg-surface-inset: #262629;'));
-  assert.ok(css.includes('--palm-color-bg-surface-hover: #242427;'));
-  assert.equal(css.split('--palm-card-inset-background: var(--palm-color-bg-surface-inset);').length-1,themeCount);
-  assert.equal(css.split('--palm-card-hover-background: var(--palm-color-bg-surface-hover);').length-1,themeCount);
+  const css = render();
+  const scope = scopeDeclarations(css, 'theme', 'midnight');
+  assert.equal(scope.get('--palm-color-bg-surface-inset'), '#262629');
+  assert.equal(scope.get('--palm-color-bg-surface-hover'), '#242427');
+  for (const theme of themeNames) {
+    const declarations = scopeDeclarations(css, 'theme', theme);
+    assert.equal(declarations.get('--palm-card-inset-background'), 'var(--palm-color-bg-surface-inset)', theme);
+    assert.equal(declarations.get('--palm-card-hover-background'), 'var(--palm-color-bg-surface-hover)', theme);
+  }
 });
 
 test('Address card and Personal information hover states keep exact Midnight colors',()=>{
@@ -138,16 +225,18 @@ test('Address card and Personal information hover states keep exact Midnight col
   for(const theme of Object.values(themes)){
     assert.ok(contrast(value(theme,'color.text.primary'),value(theme,'color.bg.row-hover'))>=4.5);
   }
-  const css=render();
-  assert.ok(css.includes('--palm-color-bg-row-hover: #2a2a2d;'));
-  assert.equal(css.split('--palm-list-row-hover-background: var(--palm-color-bg-row-hover);').length-1,themeCount);
+  const css = render();
+  assert.equal(scopeDeclarations(css, 'theme', 'midnight').get('--palm-color-bg-row-hover'), '#2a2a2d');
+  for (const theme of themeNames) {
+    assert.equal(scopeDeclarations(css, 'theme', theme).get('--palm-list-row-hover-background'), 'var(--palm-color-bg-row-hover)', theme);
+  }
 });
 
 test('Named blue, white, green, yellow and red palette roles resolve in every theme',()=>{
   const roles = ['blue','white','green','yellow','red'];
   const meanings = { info:'blue', success:'green', warning:'yellow', danger:'red' };
   for(const [name,theme] of Object.entries(themes)){
-    const tokens=flatten(theme);
+    const tokens=sourceGraph(theme);
     for(const role of roles){
       const paletteValue=value(theme,'color.palette.'+role);
       assert.match(paletteValue,/^#[0-9a-f]{6}$/);
@@ -164,27 +253,22 @@ test('Named blue, white, green, yellow and red palette roles resolve in every th
     }
   }
   assert.equal(value(midnight,'color.accent.default'),'#bb90f5');
-  const css=render();
-  for(const role of roles) assert.equal(css.split('--palm-color-palette-'+role+': ').length-1,themeCount);
-  for(const [meaning,hue] of Object.entries(meanings)){
-    assert.equal(css.split('--palm-color-feedback-'+meaning+': var(--palm-color-palette-'+hue+');').length-1,themeCount);
+  const css = render();
+  for (const [theme, source] of Object.entries(themes)) {
+    const scope = scopeDeclarations(css, 'theme', theme);
+    for (const role of roles) assert.equal(scope.get('--palm-color-palette-' + role), value(source, 'color.palette.' + role), theme + '/' + role);
+    for (const [meaning, hue] of Object.entries(meanings)) {
+      assert.equal(scope.get('--palm-color-feedback-' + meaning), 'var(--palm-color-palette-' + hue + ')', theme + '/' + meaning);
+    }
   }
 });
 
 test('All six color tones resolve in every theme and meet WCAG AA on all component surfaces',()=>{
   const names = ['white','blue','accent','green','yellow','red'];
-  const resolve = (all, path) => {
-    const node = all.get(path);
-    assert.ok(node, 'Missing token '+path);
-    const raw = node.$value;
-    return typeof raw === 'string' && /^\{[a-z0-9.-]+\}$/i.test(raw)
-      ? resolve(all, raw.slice(1,-1)) : raw;
-  };
   for(const [themeName,theme] of Object.entries(themes)){
-    const all = new Map([...flatten(foundation),...flatten(theme),...flatten(components)]);
-    validate(all);
+    const all = sourceGraph(foundation, theme, components);
     for(const name of names){
-      const pick = slot => resolve(all, 'color.tone.'+name+'.'+slot);
+      const pick = slot => resolveSource(all, 'color.tone.'+name+'.'+slot);
       const pairs = [
         ['on','fill'], ['on','hover'], ['text','soft'], ['body','soft']
       ];
