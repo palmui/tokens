@@ -59,3 +59,19 @@ test('running the generator creates the four distributable files with current so
   writeFileSync(join(root, 'package.json'), '{"type":"module"}');
   run(root, ['--input-type=module', '-e', "import assert from 'node:assert/strict'; import { getToken } from './dist/index.js'; assert.equal(getToken('midnight', 'color.bg.canvas'), '#123456');"]);
 });
+
+test('running the generator again replaces stale artifacts in an existing output directory', t => {
+  const root = withCheckout(t);
+  run(root, ['scripts/build-tokens.mjs']);
+  const path = join(root, 'tokens/themes/midnight.json');
+  const source = JSON.parse(readFileSync(path, 'utf8'));
+  source.color.bg.canvas.$value = '#123456';
+  writeFileSync(path, JSON.stringify(source));
+  run(root, ['scripts/build-tokens.mjs']);
+  const dist = join(root, 'dist');
+  assert.deepEqual(readdirSync(dist).sort(), ['index.d.ts', 'index.js', 'palm.css', 'resolved.json']);
+  assert.equal(JSON.parse(readFileSync(join(dist, 'resolved.json'), 'utf8')).midnight['color.bg.canvas'], '#123456');
+  assert.match(readFileSync(join(dist, 'palm.css'), 'utf8'), /--palm-color-bg-canvas: #123456;/);
+  writeFileSync(join(root, 'package.json'), '{"type":"module"}');
+  run(root, ['--input-type=module', '-e', "import assert from 'node:assert/strict'; import { getToken } from './dist/index.js'; assert.equal(getToken('midnight', 'color.bg.canvas'), '#123456');"]);
+});
