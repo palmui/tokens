@@ -21,7 +21,7 @@ test('flatten rejects a scalar or array in place of a token or group', () => {
 });
 
 test('validate rejects empty or malformed font family lists', () => {
-  for (const invalid of [[], 'sans-serif', [42]]) {
+  for (const invalid of [[], 'sans-serif', [42], ['Example', 42]]) {
     assert.throws(() => validate(new Map([['example', token('fontFamily', invalid)]])), /Invalid font list/);
   }
   assert.doesNotThrow(() => validate(new Map([['example', token('fontFamily', ['Example', 'sans-serif'])]])));
@@ -29,11 +29,11 @@ test('validate rejects empty or malformed font family lists', () => {
 
 const literalCases = [
   ['color', ['#xyzxyz', 'x#112233', '#112233x', '#12345', '#1234567'], ['#11223300', '#ABCDEF']],
-  ['dimension', ['12', 'x12px', '12pxx', '--1px', 'px', '1.px', '1.2.3rem', '.px'], ['-.5rem', '0px', '1.25em']],
+  ['dimension', ['12', 'x12px', '12pxx', '--1px', 'px', '1.px', '1.2.3rem', '.px'], ['-.5rem', '.25rem', '0px', '1.25em']],
   ['duration', ['-1ms', '1msx', 'ms', '1.ms', '1.2.3s'], ['0ms', '0.5s']],
   ['fontWeight', [99, 901, 400.5], [100, 900]],
-  ['number', [NaN, Infinity, '1'], [-0.5]],
-  ['string', [1, '!ease', 'ease!', ''], ['ease-in-out', 'Ease-In-Out']],
+  ['number', [NaN, Infinity, '1', '#112233', '12px', '1ms'], [-0.5]],
+  ['string', [1, 500, '!ease', 'ease!', ''], ['ease-in-out', 'Ease-In-Out']],
 ];
 for (const [type, invalid, valid] of literalCases) {
   test(`validate enforces the supported ${type} literal format`, () => {
@@ -94,4 +94,10 @@ test('alias references must occupy the entire value and name a target', () => {
 
 test('validate rejects token types outside the supported literal types', () => {
   assert.throws(() => validate(new Map([['example', token('unsupported', '1')]])), /Invalid unsupported token/);
+});
+
+test('scalar CSS literal types reject string-like arrays without coercion', () => {
+  for (const [type, value] of [['color', '#112233'], ['dimension', '12px'], ['duration', '1ms']]) {
+    assert.throws(() => validate(new Map([['example', token(type, [value])]])), undefined, type);
+  }
 });

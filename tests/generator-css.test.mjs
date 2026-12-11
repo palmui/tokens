@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { render, readSources } from '../scripts/build-tokens.mjs';
+import { render, renderMetadata, readSources } from '../scripts/build-tokens.mjs';
 
 // Observe the CSS consumer contract, not the compiler's internal formatter.
 function declaration(css, name) {
@@ -31,4 +31,14 @@ test('CSS preserves the accepted easing expression', () => {
   const source = readSources();
   source.foundation.motion.easing.standard.$value = 'cubic-bezier(0.1, 0.2, 0.3, 1)';
   assert.equal(declaration(render(source), 'motion-easing-standard'), 'cubic-bezier(0.1, 0.2, 0.3, 1)');
+});
+
+test('font-family list entries are literal names rather than alias references', () => {
+  const source = readSources();
+  source.foundation.font.family.sans.$value = ['{font.family.mono}'];
+  assert.equal(declaration(render(source), 'font-family-sans'), '"{font.family.mono}"');
+  const values = JSON.parse(renderMetadata(source).json);
+  for (const theme of Object.values(values)) {
+    assert.deepEqual(theme['font.family.sans'], ['{font.family.mono}']);
+  }
 });
