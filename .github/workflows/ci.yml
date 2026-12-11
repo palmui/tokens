@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, test-audit]
   pull_request:
 permissions:
   contents: read
@@ -17,6 +17,17 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: ${{ matrix.node }}
+      - name: Archive audit source snapshot
+        if: github.ref == 'refs/heads/test-audit' && matrix.node == 22
+        run: git archive --format=zip --output="$RUNNER_TEMP/tokens-audit-source.zip" "$GITHUB_SHA"
+      - name: Upload audit source snapshot
+        if: github.ref == 'refs/heads/test-audit' && matrix.node == 22
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tokens-audit-source-${{ github.sha }}
+          path: ${{ runner.temp }}/tokens-audit-source.zip
+          if-no-files-found: error
+          retention-days: 7
       - run: npm test
       - name: Verify packaged exports in an isolated consumer
         run: |
