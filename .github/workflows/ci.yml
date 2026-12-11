@@ -39,3 +39,25 @@ jobs:
           npm init -y >/dev/null
           npm install --offline --ignore-scripts "./$tarball"
           node --input-type=module -e "import { getToken } from '@palmui/tokens'; import { accessSync } from 'node:fs'; import assert from 'node:assert/strict'; assert.equal(getToken('midnight','color.bg.canvas'),'#0d0d0f'); accessSync(new URL(import.meta.resolve('@palmui/tokens/palm.css'))); accessSync(new URL(import.meta.resolve('@palmui/tokens/themes/midnight.json')));"
+  browser-contracts:
+    if: github.ref == 'refs/heads/test-audit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm run build
+      - name: Install pinned browser test runner
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tokens-browser"
+          "$RUNNER_TEMP/tokens-browser/bin/python" -m pip install playwright==1.57.0
+          "$RUNNER_TEMP/tokens-browser/bin/python" -m playwright install --with-deps "${{ matrix.engine }}"
+      - name: Computed CSS contracts
+        run: |
+          "$RUNNER_TEMP/tokens-browser/bin/python" tests/browser/contracts.py --browser "${{ matrix.engine }}"
