@@ -27,8 +27,12 @@ function run(root, args) {
 test('importing the generator does not create or overwrite build artifacts', t => {
   const root = withCheckout(t);
   const args = ['--input-type=module', '-e', "import { renderMetadata } from './scripts/build-tokens.mjs'; if (!renderMetadata().js) process.exitCode = 1;"];
-  assert.equal(run(root, args), '');
-  assert.equal(existsSync(join(root, 'dist')), false, 'import must not build the package');
+  const entry = 'consumer.mjs';
+  writeFileSync(join(root, entry), "import { renderMetadata } from './scripts/build-tokens.mjs'; if (!renderMetadata().js) process.exitCode = 1;\n");
+  for (const invocation of [args, [entry]]) {
+    assert.equal(run(root, invocation), '');
+    assert.equal(existsSync(join(root, 'dist')), false, 'import must not build the package');
+  }
   run(root, ['scripts/build-tokens.mjs']);
   const files = readdirSync(join(root, 'dist')).sort();
   const before = files.map(file => readFileSync(join(root, 'dist', file)));
@@ -38,9 +42,11 @@ test('importing the generator does not create or overwrite build artifacts', t =
   const source = JSON.parse(readFileSync(path, 'utf8'));
   source.color.bg.canvas.$value = '#123456';
   writeFileSync(path, JSON.stringify(source));
-  assert.equal(run(root, args), '');
-  assert.deepEqual(readdirSync(join(root, 'dist')).sort(), files);
-  assert.deepEqual(files.map(file => readFileSync(join(root, 'dist', file))), before);
+  for (const invocation of [args, [entry]]) {
+    assert.equal(run(root, invocation), '');
+    assert.deepEqual(readdirSync(join(root, 'dist')).sort(), files);
+    assert.deepEqual(files.map(file => readFileSync(join(root, 'dist', file))), before);
+  }
 });
 
 // The CLI must generate the distributable artifacts from an empty checkout.
