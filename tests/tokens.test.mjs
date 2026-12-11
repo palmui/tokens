@@ -71,8 +71,11 @@ function scopeDeclarations(css, attribute, name) {
   const scopes = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(match =>
     match[1].split(',').some(part => part.trim() === selector));
   assert.equal(scopes.length, 1, 'Expected one scope: ' + selector);
+  return declarationMap(scopes[0][2], selector);
+}
+function declarationMap(body, selector) {
   const result = new Map();
-  for (const declaration of scopes[0][2].split(';')) {
+  for (const declaration of body.split(';')) {
     const text = declaration.trim();
     if (!text) continue;
     const colon = text.indexOf(':');
@@ -86,11 +89,15 @@ function scopeDeclarations(css, attribute, name) {
 const cssName = path => '--palm-' + path.split('.').join('-');
 function expectedDeclaration(node) {
   const raw = node.$value;
-  // These theme and component sources use aliases or scalar CSS values.
-  // A font-family list belongs to the separate foundation serialization tests.
-  assert.equal(typeof raw, 'string', 'Expected a scalar CSS source value');
-  if (raw.startsWith('{') && raw.endsWith('}')) return `var(${cssName(raw.slice(1, -1))})`;
-  return node.$type === 'color' ? raw.toLowerCase() : raw;
+  if (typeof raw === 'string' && raw.startsWith('{') && raw.endsWith('}')) return `var(${cssName(raw.slice(1, -1))})`;
+  if (Array.isArray(raw)) {
+    // Canonical source font stacks contain named fonts and unquoted generic
+    // or platform family keywords; the literal serialization test independently
+    // exercises the distinction between quoted names and generic fallbacks.
+    const keywords = new Set(['system-ui', 'sans-serif', 'serif', 'monospace', 'ui-monospace', '-apple-system', 'BlinkMacSystemFont']);
+    return raw.map(name => keywords.has(name) ? name : JSON.stringify(name)).join(', ');
+  }
+  return node.$type === 'color' ? raw.toLowerCase() : String(raw);
 }
 
 test('contrast oracle detects low contrast and rejects ambiguous or invalid colors', () => {
@@ -210,6 +217,21 @@ test('Every component namespace is emitted for every theme', () => {
     for (const [path, node] of expected) {
       assert.equal(scope.get(cssName(path)), expectedDeclaration(node), `${theme}: component token ${path}`);
     }
+  }
+});
+
+test('The root CSS scope preserves every foundation token', () => {
+  const css = render();
+  // The standalone root rule declares the shared foundation before the
+  // separately scoped default theme and reduced-motion override.
+  const rootScope = css.match(/^:root\s*\{([^{}]*)\}/m);
+  assert.ok(rootScope, 'Missing standalone foundation root');
+  const actual = declarationMap(rootScope[1], ':root foundation');
+  const expected = sourceGraph(foundation);
+  assert.deepEqual([...actual.keys()].sort(), ['color-scheme', ...[...expected.keys()].map(cssName)].sort());
+  assert.equal(actual.get('color-scheme'), 'dark');
+  for (const [path, node] of expected) {
+    assert.equal(actual.get(cssName(path)), expectedDeclaration(node), 'Foundation: ' + path);
   }
 });
 
