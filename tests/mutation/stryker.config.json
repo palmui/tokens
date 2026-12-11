@@ -1,0 +1,13 @@
+{
+  "mutate": ["scripts/build-tokens.mjs"],
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node tests/mutation/run-generator.mjs"
+  },
+  "coverageAnalysis": "off",
+  "concurrency": 3,
+  "timeoutMS": 5000,
+  "timeoutFactor": 4,
+  "reporters": ["clear-text", "progress", "json"],
+  "jsonReporter": { "fileName": "reports/mutation.json" }
+}

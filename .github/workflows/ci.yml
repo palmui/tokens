@@ -63,3 +63,43 @@ jobs:
       - name: Computed CSS contracts
         run: |
           "$RUNNER_TEMP/tokens-browser/bin/python" tests/browser/contracts.py --browser "${{ matrix.engine }}"
+  mutation:
+    if: github.ref == 'refs/heads/test-audit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Prepare disposable mutation project and pinned tools
+        run: |
+          work="$RUNNER_TEMP/tokens-mutation"
+          mkdir -p "$work"
+          cp -R scripts tokens tests package.json "$work/"
+          cp tests/mutation/stryker.config.json "$work/"
+          cd "$work"
+          npm install --ignore-scripts --save-dev --save-exact @stryker-mutator/core@10.1.1 typescript@5.8.3
+          ./node_modules/.bin/stryker --version
+          ./node_modules/.bin/tsc --version
+          node scripts/build-tokens.mjs
+          export PALM_BASE_DTS_SHA="$(sha256sum dist/index.d.ts | cut -d ' ' -f 1)"
+          export PALM_TSC="$work/node_modules/.bin/tsc"
+          printf 'PALM_BASE_DTS_SHA=%s\nPALM_TSC=%s\n' "$PALM_BASE_DTS_SHA" "$PALM_TSC" >> "$GITHUB_ENV"
+          node tests/mutation/run-generator.mjs
+      - name: Mutate generator source
+        run: |
+          cd "$RUNNER_TEMP/tokens-mutation"
+          ./node_modules/.bin/stryker run stryker.config.json
+      - name: Archive raw mutation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tokens-mutation-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/tokens-mutation/reports/mutation.json
+            ${{ runner.temp }}/tokens-mutation/package-lock.json
+          if-no-files-found: warn
+          retention-days: 7
