@@ -101,3 +101,23 @@ test('scalar CSS literal types reject string-like arrays without coercion', () =
     assert.throws(() => validate(new Map([['example', token(type, [value])]])), undefined, type);
   }
 });
+
+test('render preserves an explicitly supplied subset of alternate themes', () => {
+  const source = readSources();
+  delete source.paper;
+  const css = render(source);
+  assert.doesNotMatch(css, /\[data-palm-theme="paper"\]/);
+  for (const name of themeNames.filter(name => name !== 'paper')) {
+    assert.ok(css.includes(`[data-palm-theme="${name}"] {`), name);
+  }
+  assert.match(css, /\[data-palm-theme="graphite"\] \{\s+color-scheme: dark;/);
+});
+
+test('render uses the existing dark default when scheme extension metadata is absent', () => {
+  for (const extensions of [undefined, {}, { palm: {} }]) {
+    const source = readSources();
+    if (extensions === undefined) delete source.graphite.$extensions;
+    else source.graphite.$extensions = extensions;
+    assert.match(render(source), /\[data-palm-theme="graphite"\] \{\s+color-scheme: dark;/);
+  }
+});
