@@ -69,3 +69,15 @@ test('renderMetadata rejects a token missing from one supported theme', () => {
   delete source.graphite.example;
   assert.throws(() => renderMetadata(source), /Missing theme token/);
 });
+
+test('render rejects an explicitly empty color scheme instead of defaulting it', () => {
+  const source = readSources();
+  source.graphite.$extensions = { palm: { colorScheme: '' } };
+  assert.throws(() => render(source), /Invalid color scheme for graphite/);
+});
+
+test('renderMetadata rejects an invalid literal before generating public values', () => {
+  const source = readSources();
+  source.foundation.font.weight.regular.$value = 99;
+  assert.throws(() => renderMetadata(source), /Invalid fontWeight token: font\.weight\.regular/);
+});
