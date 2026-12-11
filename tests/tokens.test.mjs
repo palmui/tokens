@@ -139,8 +139,30 @@ test('Alternate palettes emit the appropriate browser color schemes', () => {
 
 test('Radius scopes rebind component aliases independently of theme scopes', () => {
   const css = render();
+  const graph = sourceGraph(foundation, midnight, components);
+  const roles = new Set(['radius.control', 'radius.card', 'radius.popup']);
+  // Determine the complete set of dependent component aliases by following
+  // the canonical source graph, not by using the compiler's radius filter.
+  const dependent = new Map();
+  for (const [componentPath, node] of sourceGraph(components)) {
+    let path = componentPath;
+    const visited = new Set();
+    for (;;) {
+      assert.ok(!visited.has(path), 'Circular source reference: ' + path);
+      visited.add(path);
+      const raw = graph.get(path)?.$value;
+      if (typeof raw !== 'string' || !raw.startsWith('{') || !raw.endsWith('}')) break;
+      path = raw.slice(1, -1);
+      if (roles.has(path)) {
+        dependent.set(cssName(componentPath), expectedDeclaration(node));
+        break;
+      }
+    }
+  }
   for (const radius of ['soft', 'sharp', 'smooth', 'rounded']) {
     const scope = scopeDeclarations(css, 'radius', radius);
+    assert.deepEqual([...scope.keys()].sort(), [...roles].map(cssName).concat([...dependent.keys()]).sort(), radius + ': radius scopes must not override unrelated tokens');
+    for (const [name, expected] of dependent) assert.equal(scope.get(name), expected, radius + ': ' + name);
     assert.equal(scope.get('--palm-tabs-radius'), 'var(--palm-radius-control)', radius);
     assert.equal(scope.get('--palm-tabs-pill-radius'), 'var(--palm-radius-control)', radius);
     assert.equal(scope.get('--palm-select-popup-radius'), 'var(--palm-radius-popup)', radius);
