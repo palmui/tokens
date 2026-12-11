@@ -180,6 +180,20 @@ test('Radius scopes rebind component aliases independently of theme scopes', () 
   assert.equal(scopeDeclarations(css, 'radius', 'rounded').get('--palm-radius-popup'), 'var(--palm-radius-smooth)');
 });
 
+test('radius scopes rebind direct and transitive component aliases to the card radius', () => {
+  const source = structuredClone({ foundation, ...themes, components });
+  source.components['audit-card'] = {
+    radius: { $type: 'dimension', $value: '{radius.card}' },
+    nested: { $type: 'dimension', $value: '{audit-card.radius}' },
+  };
+  const css = render(source);
+  for (const radius of ['soft', 'sharp', 'smooth', 'rounded']) {
+    const scope = scopeDeclarations(css, 'radius', radius);
+    assert.equal(scope.get('--palm-audit-card-radius'), 'var(--palm-radius-card)', radius);
+    assert.equal(scope.get('--palm-audit-card-nested'), 'var(--palm-audit-card-radius)', radius);
+  }
+});
+
 test('DTCG syntax and alias dependency graph are valid in every theme', () => {
   for (const [name, theme] of Object.entries(themes)) {
     const graph = sourceGraph(foundation, theme, components);
