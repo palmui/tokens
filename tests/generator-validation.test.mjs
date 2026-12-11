@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { flatten, validate, render, renderMetadata, readSources, themeNames } from '../scripts/build-tokens.mjs';
+
+const token = ($type, $value) => ({ $type, $value });
+
+test('flatten rejects token keys outside the supported path format', () => {
+  assert.throws(() => flatten({ 'bad key': token('number', 1) }), /Invalid token key/);
+});
+
+test('flatten rejects duplicate paths expressed as flat and nested names', () => {
+  assert.throws(() => flatten({ 'a.b': token('number', 1), a: { b: token('number', 2) } }), /Duplicate token/);
+});
+
+test('flatten rejects a scalar or array in place of a token or group', () => {
+  for (const invalid of [42, null, ['value']]) {
+    assert.throws(() => flatten({ example: invalid }), /Malformed token/);
+  }
+});
+
+test('validate rejects empty or malformed font family lists', () => {
+  for (const invalid of [[], 'sans-serif', [42]]) {
+    assert.throws(() => validate(new Map([['example', token('fontFamily', invalid)]])), /Invalid font list/);
+  }
+  assert.doesNotThrow(() => validate(new Map([['example', token('fontFamily', ['Example', 'sans-serif'])]])));
+});
+
+const literalCases = [
+  ['color', ['#xyzxyz'], ['#11223300', '#ABCDEF']],
+  ['dimension', ['12'], ['-.5rem']],
+  ['duration', ['-1ms'], ['0ms', '0.5s']],
+  ['fontWeight', [99, 901, 400.5], [100, 900]],
+  ['number', [NaN, Infinity, '1'], [-0.5]],
+  ['string', [1], ['ease-in-out']],
+];
+for (const [type, invalid, valid] of literalCases) {
+  test(`validate enforces the supported ${type} literal format`, () => {
+    for (const value of invalid) {
+      assert.throws(() => validate(new Map([['example', token(type, value)]])), /Invalid .* token/, String(value));
+    }
+    for (const value of valid) {
+      assert.doesNotThrow(() => validate(new Map([['example', token(type, value)]])), String(value));
+    }
+  });
+}
+
+test('renderMetadata rejects a path defined in more than one source group', () => {
+  const source = readSources();
+  source.components.radius = { xs: token('dimension', '4px') };
+  assert.throws(() => renderMetadata(source), /Duplicate token across groups/);
+});
+
+test('render rejects a theme with an unsupported color scheme', () => {
+  const source = readSources();
+  source.graphite.$extensions = { palm: { colorScheme: 'sepia' } };
+  assert.throws(() => render(source), /Invalid color scheme/);
+});
+
+test('renderMetadata rejects inconsistent token types across themes', () => {
+  const source = readSources();
+  for (const theme of themeNames) source[theme].example = token('number', 1);
+  source.graphite.example = token('dimension', '1px');
+  assert.throws(() => renderMetadata(source), /Inconsistent theme token type/);
+});
+
+test('renderMetadata rejects a token missing from one supported theme', () => {
+  const source = readSources();
+  for (const theme of themeNames) source[theme].example = token('number', 1);
+  delete source.graphite.example;
+  assert.throws(() => renderMetadata(source), /Missing theme token/);
+});
