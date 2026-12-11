@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validate, renderMetadata } from '../scripts/build-tokens.mjs';
+import { validate, renderMetadata, readSources } from '../scripts/build-tokens.mjs';
 import { themeNames, tokenNames, cssVariables, tokenValues, cssVariable, getToken } from '../dist/index.js';
 
 test('CSS name collisions are rejected', () => {
@@ -47,4 +47,11 @@ test('generated metadata is deterministic and JSON matches the ESM contract', ()
   assert.equal(readFileSync(new URL('../dist/index.js', import.meta.url), 'utf8'), result.js);
   assert.equal(readFileSync(new URL('../dist/index.d.ts', import.meta.url), 'utf8'), result.declarations);
   assert.deepEqual(JSON.parse(readFileSync(new URL('../dist/resolved.json', import.meta.url), 'utf8')), tokenValues);
+});
+
+test('metadata generation preserves caller-owned token sources', () => {
+  const source = readSources();
+  const original = structuredClone(source);
+  renderMetadata(source);
+  assert.deepEqual(source, original);
 });
