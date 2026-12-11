@@ -30,7 +30,7 @@ test('validate rejects empty or malformed font family lists', () => {
 const literalCases = [
   ['color', ['#xyzxyz', 'x#112233', '#112233x', '#12345', '#1234567'], ['#11223300', '#ABCDEF']],
   ['dimension', ['12', 'x12px', '12pxx', '--1px', 'px', '1.px', '1.2.3rem', '.px'], ['-.5rem', '.25rem', '0px', '1.25em']],
-  ['duration', ['-1ms', '1msx', 'ms', '1.ms', '1.2.3s'], ['0ms', '0.5s']],
+  ['duration', ['-1ms', '1msx', 'ms', '1.ms', '1.2.3s'], ['0ms', '0.5s', '0.125s', '12.75ms']],
   ['fontWeight', [99, 901, 400.5], [100, 900]],
   ['number', [NaN, Infinity, '1', '#112233', '12px', '1ms'], [-0.5]],
   ['string', [1, 500, '!ease', 'ease!', ''], ['ease-in-out', 'Ease-In-Out']],
