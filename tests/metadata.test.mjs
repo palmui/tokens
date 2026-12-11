@@ -30,22 +30,47 @@ test('metadata resolves aliases without mutating source and exposes immutable va
   assert.equal(getToken('ember', 'color.accent.default'), '#d63f00');
   assert.equal(getToken('midnight', 'button.primary.background'), getToken('midnight', 'color.accent.default'));
   assert.ok(Object.isFrozen(tokenValues));
-  assert.ok(Object.isFrozen(tokenValues.midnight));
-  assert.ok(Object.isFrozen(getToken('midnight', 'font.family.sans')));
   assert.ok(Object.isFrozen(cssVariables));
   assert.ok(Object.isFrozen(themeNames));
+  assert.ok(Object.isFrozen(tokenNames));
+  for (const theme of themeNames) {
+    assert.ok(Object.isFrozen(tokenValues[theme]), theme);
+    for (const name of tokenNames) {
+      const value = getToken(theme, name);
+      if (Array.isArray(value)) assert.ok(Object.isFrozen(value), `${theme}/${name}`);
+    }
+  }
+  // Consumers must not be able to change shared metadata through public exports.
+  const canvas = getToken('midnight', 'color.bg.canvas');
+  const font = getToken('midnight', 'font.family.sans');
+  const originalFont = [...font];
+  assert.throws(() => { tokenValues.midnight = tokenValues.paper; }, TypeError);
+  assert.throws(() => { tokenValues.midnight['color.bg.canvas'] = '#123456'; }, TypeError);
+  assert.throws(() => { cssVariables['color.bg.canvas'] = '--different'; }, TypeError);
+  assert.throws(() => themeNames.push('unknown'), TypeError);
+  assert.throws(() => tokenNames.push('unknown'), TypeError);
+  assert.throws(() => font.push('Unknown Font'), TypeError);
+  assert.equal(getToken('midnight', 'color.bg.canvas'), canvas);
+  assert.equal(cssVariable('color.bg.canvas'), '--palm-color-bg-canvas');
+  assert.deepEqual(getToken('midnight', 'font.family.sans'), originalFont);
 });
 
 test('unknown runtime keys cannot access inherited properties', () => {
-  assert.throws(() => cssVariable('toString'), RangeError);
-  assert.throws(() => getToken('__proto__', 'color.bg.canvas'), RangeError);
-  assert.throws(() => getToken('midnight', 'missing'), RangeError);
+  // Both absent own keys and Object.prototype names must fail at each public lookup.
+  for (const name of ['missing', 'toString', 'constructor', '__proto__']) {
+    assert.throws(() => cssVariable(name), RangeError, `cssVariable(${name})`);
+    assert.throws(() => getToken('midnight', name), RangeError, `getToken(midnight, ${name})`);
+    assert.throws(() => getToken(name, 'color.bg.canvas'), RangeError, `getToken(${name}, color.bg.canvas)`);
+  }
 });
 
 test('generated metadata is deterministic and JSON matches the ESM contract', () => {
-  const result = renderMetadata();
+  const source = readSources();
+  const result = renderMetadata(source);
+  assert.deepEqual(renderMetadata(structuredClone(source)), result);
   assert.equal(readFileSync(new URL('../dist/index.js', import.meta.url), 'utf8'), result.js);
   assert.equal(readFileSync(new URL('../dist/index.d.ts', import.meta.url), 'utf8'), result.declarations);
+  assert.deepEqual(JSON.parse(result.json), tokenValues);
   assert.deepEqual(JSON.parse(readFileSync(new URL('../dist/resolved.json', import.meta.url), 'utf8')), tokenValues);
 });
 
