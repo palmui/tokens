@@ -253,7 +253,12 @@ test('Every theme emits its own semantic color values', () => {
   const css = render();
   for (const [theme, source] of Object.entries(themes)) {
     const scope = scopeDeclarations(css, 'theme', theme);
-    for (const [path, node] of sourceGraph(source)) {
+    const palette = sourceGraph(source);
+    const componentPaths = [...sourceGraph(components).keys()];
+    // Theme changes must not reset the independent density, radius or motion axes.
+    const expected = ['color-scheme', ...[...palette.keys(), ...componentPaths].map(cssName)];
+    assert.deepEqual([...scope.keys()].sort(), expected.sort(), `${theme}: unrelated tokens must not be overridden`);
+    for (const [path, node] of palette) {
       assert.equal(scope.get(cssName(path)), expectedDeclaration(node), `${theme}: theme token ${path}`);
     }
   }
